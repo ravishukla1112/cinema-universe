@@ -3,7 +3,15 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Cinema Universe — Movie Plot Map</title>
+<title>Cinema Universe: 34,622 movies mapped by their story</title>
+<meta name="description" content="Every dot is a movie, placed by its story. Search a film and see who lives next door.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ravishukla1112.github.io/cinema-universe/">
+<meta property="og:title" content="Cinema Universe: 34,622 movies mapped by their story">
+<meta property="og:description" content="Every dot is a movie, placed by its story. Search a film and see who lives next door.">
+<meta property="og:image" content="https://ravishukla1112.github.io/cinema-universe/preview.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -15,7 +23,7 @@
   --accent:  #e8c96d;
   --teal:    #5de8c0;
   --text:    #c4d4e8;
-  --muted:   #3d5470;
+  --muted:   #7d93ae;
   --danger:  #e06060;
 }
 
@@ -321,6 +329,34 @@ body {
 .ld-bar-wrap { width: 280px; height: 2px; background: var(--border); border-radius: 2px; overflow: hidden; }
 .ld-bar { height: 100%; background: linear-gradient(90deg, var(--accent), var(--teal)); animation: sh 1.6s ease-in-out infinite; }
 @keyframes sh { 0%{width:0%;margin-left:0%} 50%{width:55%;margin-left:22%} 100%{width:0%;margin-left:100%} }
+
+/* ── COLOUR SWITCH, MAP BUTTONS, NEIGHBOURS ──────────────── */
+#colour { position:absolute; top:12px; left:12px; z-index:30; display:flex; background:rgba(10,16,26,.92); border:1px solid var(--border); border-radius:8px; overflow:hidden; }
+#colour button { background:none; border:0; color:var(--muted); font:500 13px 'DM Sans',sans-serif; padding:9px 13px; cursor:pointer; }
+#colour button.on { background:var(--accent); color:#000; }
+#zoom { position:absolute; right:12px; bottom:14px; z-index:30; display:flex; flex-direction:column; gap:6px; }
+#zoom button { width:42px; height:42px; border-radius:8px; border:1px solid var(--border); background:rgba(10,16,26,.92); color:var(--text); font-size:20px; cursor:pointer; }
+#d-near button { display:block; width:100%; text-align:left; background:none; border:0; border-top:1px solid var(--border); color:var(--text); font:13px 'DM Sans',sans-serif; padding:7px 0; cursor:pointer; }
+#d-near button:hover { color:var(--accent); } #d-near small { color:var(--muted); }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+#detail { max-height:calc(100% - 28px); overflow-y:auto; }
+#app { width:100%; height:100vh; height:100dvh !important; }
+@media (max-width:820px) {
+  #topbar { height:auto; flex-wrap:wrap; padding:8px 10px; gap:8px; }
+  .logo { font-size:19px; letter-spacing:1px; padding:0; border:0; height:34px; }
+  .tstat { display:none; }
+  .search-wrap { order:5; margin:0; width:100%; }
+  #search, #search:focus { width:100%; font-size:16px; padding:9px 12px 9px 32px; }
+  .tb-btn { height:36px; margin-left:0; padding:0 10px; font-size:13px; } .rt { display:none; }
+  #body { position:relative; }
+  #fp, #lp { position:absolute; top:0; bottom:0; z-index:60; width:min(300px,86vw); box-shadow:0 0 40px #000; }
+  #fp { left:0; } #lp { right:0; }
+  #fp.collapsed, #lp.collapsed { width:0; border:0; }
+  .chip { padding:8px 5px; } .chip-name { font-size:14px; } .mc-title { font-size:15px; } .mc-plot, .mc-meta { font-size:12px; }
+  #detail { left:0; right:0; bottom:0; width:100%; max-height:56%; border-radius:14px 14px 0 0; z-index:55; }
+  #d-close { font-size:26px; padding:4px 8px; top:4px; right:6px; }
+  .modebar { display:none !important; }
+}
 </style>
 </head>
 <body>
@@ -358,14 +394,14 @@ body {
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
         <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
       </svg>
-      <input type="text" id="search" placeholder="Search title, genre, plot…" oninput="applyFilters()">
+      <input type="text" id="search" placeholder="Search a film, genre or plot…" aria-label="Search films" autocomplete="off" oninput="onSearch()">
     </div>
 
     <div class="spacer"></div>
 
     <button class="tb-btn on"     id="btn-fp" onclick="toggleFP()">⚙ Filters</button>
     <button class="tb-btn on"     id="btn-lp" onclick="toggleLP()">☰ List</button>
-    <button class="tb-btn danger"             onclick="resetAll()">↺ Reset</button>
+    <button class="tb-btn danger"             onclick="resetAll()" aria-label="Reset">↺<span class="rt">Reset</span></button>
   </div>
 
   <div id="body">
@@ -397,7 +433,7 @@ body {
 
       <div class="fp-sec" style="border-bottom:none;padding-bottom:4px;">
         <div class="fp-lbl">
-          Origin
+          <span id="chips-lbl">Story type</span>
           <span class="fp-lbl-action" onclick="toggleAllOrigins()" id="tog-all-lbl">hide all</span>
         </div>
       </div>
@@ -407,6 +443,11 @@ body {
     <!-- CHART -->
     <div id="chart-wrap">
       <div id="plotly-chart"></div>
+      <div id="colour" role="group" aria-label="Colour the dots by">
+        <button id="c-story" class="on" onclick="setMode('story')">Story</button>
+        <button id="c-country" onclick="setMode('country')">Country</button>
+      </div>
+      <div id="zoom"><button onclick="zoomBy(.6)" aria-label="Zoom in">+</button><button onclick="zoomBy(1.667)" aria-label="Zoom out">−</button></div>
 
       <div id="detail">
         <button id="d-close" onclick="closeDetail()">×</button>
@@ -414,8 +455,9 @@ body {
         <div class="d-tags" id="d-tags"></div>
         <div class="d-row"><div class="d-lbl">Director</div><div class="d-val" id="d-dir"></div></div>
         <div class="d-row"><div class="d-lbl">Cast</div><div class="d-val" id="d-cast"></div></div>
-        <div class="d-row"><div class="d-lbl">Generic Plot</div><div class="d-plot" id="d-plot"></div></div>
-        <a id="d-wiki" href="#" target="_blank">↗ Wikipedia</a>
+        <div class="d-row"><div class="d-lbl">Story</div><div class="d-plot" id="d-plot"></div></div>
+        <div class="d-row"><div class="d-lbl">Next door on the map</div><div id="d-near"></div></div>
+        <a id="d-wiki" href="#" target="_blank" rel="noopener">↗ Wikipedia</a>
       </div>
     </div>
 
@@ -438,33 +480,56 @@ const PAL = [
   '#6dcae8','#e8ca6d','#6de8ce','#ca6de8','#6de8a8'
 ];
 
+// Story areas: name, colour, centre used to assign films (x, y), label position (x, y).
+// A film belongs to the nearest centre. The names were chosen by hand from the commonest words in each area.
+const STORIES = [["Romance", "#ff7ab8", 10.08493, -0.20711, 10.02, -0.19],
+  ["Westerns & Adventure", "#ffb02e", 5.73151, -0.20664, 5.66, -0.22],
+  ["Cops & Detectives", "#4e8dff", 6.1903, -3.00456, 6.17, -3.0],
+  ["Ghosts & Horror", "#a06bff", 6.81984, 1.04084, 6.85, 1.05],
+  ["Revenge & Crime", "#ff4b4b", 7.06925, -1.47487, 7.02, -1.47],
+  ["Love, Indian style", "#ff9a3d", 10.12076, -1.84718, 10.16, -1.85],
+  ["Fairy Tales & Cartoons", "#5fe3ff", 5.47194, 2.12789, 5.61, 2.15],
+  ["Marriage & Money", "#ffd84a", 8.76709, -1.0266, 8.77, -1.03],
+  ["War", "#9fbf5a", 4.10803, -1.26003, 4.11, -1.24],
+  ["Family", "#ffa98a", 7.61237, -0.15305, 7.65, -0.2],
+  ["School & Friends", "#3ddc97", 8.28933, 2.14603, 8.19, 2.21],
+  ["Courtroom & Politics", "#b9c6e6", 8.03296, -2.73242, 7.99, -2.6],
+  ["Heists & Spies", "#ff7a45", 5.66775, -1.87711, 5.71, -1.91],
+  ["Aliens & Monsters", "#2fe6a8", 4.24343, 0.59567, 4.21, 0.64],
+  ["Music & Fame", "#e36bff", 9.96954, 1.5032, 9.96, 1.46],
+  ["New Beginnings", "#6fb6ff", 8.76243, 0.5019, 8.75, 0.5]];
+const PHONE = window.matchMedia('(max-width:820px)');
+let mode='story', hiddenStories=new Set(), storyCounts=[], picked=-1, pinchEnd=0, home=null, searchTimer=0;
 let allData=[], filteredIdx=[];
 let originColors={}, originCounts={};
 let hiddenOrigins=new Set();
 let yearMin, yearMax, allHidden=false;
 
 // ── CSV ───────────────────────────────────────────────────────
+// Reads the file character by character, so commas, quotes and line breaks inside a field are safe.
 function parseCSV(text) {
-  const lines = text.split(/\r?\n/);
-  const hdr = splitLine(lines[0]);
-  const rows = [];
-  for (let i=1;i<lines.length;i++) {
-    if (!lines[i].trim()) continue;
-    const v = splitLine(lines[i]);
-    const r = {};
-    hdr.forEach((h,j) => r[h.trim()] = (v[j]||'').trim());
-    rows.push(r);
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const table = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i+1] === '"') { cur += '"'; i++; } else q = false; }
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur); table.push(row); row = []; cur = ''; }
+    else if (c !== '\r') cur += c;
   }
-  return rows;
-}
-function splitLine(l) {
-  const out=[]; let cur=''; let q=false;
-  for (const c of l) {
-    if (c==='"'){q=!q;continue;}
-    if (c===','&&!q){out.push(cur);cur='';continue;}
-    cur+=c;
+  if (cur || row.length) { row.push(cur); table.push(row); }
+  const hdr = table.shift().map(h => h.trim()), seen = new Set(), out = [];
+  for (const v of table) {
+    if (v.length < 2) continue;
+    const r = {}; hdr.forEach((h,j) => r[h] = (v[j]||'').trim());
+    const key = r['Title']+'|'+r['Release Year']+'|'+r['Wiki Page'];
+    if (seen.has(key)) continue;                       // the source lists some films twice
+    seen.add(key); out.push(r);
   }
-  out.push(cur); return out;
+  return out;
 }
 
 // ── File load ─────────────────────────────────────────────────
@@ -524,6 +589,11 @@ function initApp(rows) {
       x:        parseFloat(r['x']),
       y:        parseFloat(r['y']),
     }));
+  allData.forEach(d => {
+    let best = 0, bd = Infinity;
+    STORIES.forEach((s,k) => { const q = (d.x-s[2])**2 + (d.y-s[3])**2; if (q < bd) { bd = q; best = k; } });
+    d.story = best; storyCounts[best] = (storyCounts[best]||0) + 1;
+  });
 
   // Count — only from actual data
   allData.forEach(d => originCounts[d.origin]=(originCounts[d.origin]||0)+1);
@@ -555,33 +625,34 @@ function initApp(rows) {
   document.getElementById('s-origins').textContent=sortedOrigins.length;
   document.getElementById('s-years').textContent=`${yearMin}–${yearMax}`;
 
-  buildChips(sortedOrigins);
+  buildChips();
   filteredIdx=allData.map((_,i)=>i);
   document.getElementById('s-visible').textContent=allData.length.toLocaleString();
 
+  document.getElementById('app').style.display='flex';       // visible first, so the chart can measure its space
+  if (PHONE.matches) ['fp','lp'].forEach(p => { document.getElementById(p).classList.add('collapsed'); document.getElementById('btn-'+p).classList.remove('on'); });
   setTimeout(()=>{
-    renderChart();
+    renderChart(true); updateList(); wireTouch();
     document.getElementById('loading').style.display='none';
-    const app=document.getElementById('app');
-    app.style.display='flex';
   },60);
 }
 
 // ── Chips ─────────────────────────────────────────────────────
-function buildChips(origins) {
-  const wrap=document.getElementById('chips');
-  wrap.innerHTML='';
-  origins.forEach(o=>{
+const colourOf = d => mode==='story' ? STORIES[d.story][1] : (originColors[d.origin]||'#888');
+const groupOf  = d => mode==='story' ? STORIES[d.story][0] : d.origin.replace('_',' ');
+function buildChips() {
+  const wrap=document.getElementById('chips'); wrap.innerHTML='';
+  const story=mode==='story', hidden=story?hiddenStories:hiddenOrigins;
+  document.getElementById('chips-lbl').textContent=story?'Story type':'Country or language';
+  const rows=story ? STORIES.map((s,k)=>[k,s[0],s[1],storyCounts[k]||0]).sort((a,b)=>b[3]-a[3])
+                   : Object.entries(originCounts).sort((a,b)=>b[1]-a[1]).map(([o,n])=>[o,o.replace('_',' '),originColors[o],n]);
+  rows.forEach(([key,name,col,n])=>{
     const el=document.createElement('div');
-    el.className='chip'; el.dataset.origin=o;
-    el.innerHTML=`<div class="chip-dot" style="background:${originColors[o]}"></div>
-      <span class="chip-name">${o}</span>
-      <span class="chip-cnt">${originCounts[o].toLocaleString()}</span>`;
-    el.onclick=()=>{
-      const off=el.classList.toggle('off');
-      off?hiddenOrigins.add(o):hiddenOrigins.delete(o);
-      applyFilters();
-    };
+    el.className='chip'+(hidden.has(key)?' off':'');
+    el.innerHTML=`<div class="chip-dot" style="background:${col}"></div>
+      <span class="chip-name">${esc(name)}</span>
+      <span class="chip-cnt">${n.toLocaleString()}</span>`;
+    el.onclick=()=>{ el.classList.toggle('off')?hidden.add(key):hidden.delete(key); applyFilters(); };
     wrap.appendChild(el);
   });
 }
@@ -589,23 +660,39 @@ function buildChips(origins) {
 function toggleAllOrigins() {
   allHidden=!allHidden;
   document.getElementById('tog-all-lbl').textContent=allHidden?'show all':'hide all';
-  document.querySelectorAll('.chip').forEach(el=>{
-    const o=el.dataset.origin;
-    if(allHidden){el.classList.add('off');hiddenOrigins.add(o);}
-    else{el.classList.remove('off');hiddenOrigins.delete(o);}
-  });
-  applyFilters();
+  const hidden=mode==='story'?hiddenStories:hiddenOrigins;
+  hidden.clear();
+  if(allHidden)(mode==='story'?STORIES.map((_,k)=>k):Object.keys(originCounts)).forEach(k=>hidden.add(k));
+  buildChips(); applyFilters();
+}
+
+// Colour only: the dots never move. Hidden groups are shown again, so nothing stays hidden out of sight.
+function setMode(m) {
+  if (m===mode) return;
+  mode=m; hiddenStories.clear(); hiddenOrigins.clear(); allHidden=false;
+  document.getElementById('tog-all-lbl').textContent='hide all';
+  document.getElementById('c-story').classList.toggle('on',m==='story');
+  document.getElementById('c-country').classList.toggle('on',m==='country');
+  buildChips(); applyFilters(true);
 }
 
 // ── Filters ───────────────────────────────────────────────────
-function applyFilters() {
-  const q=document.getElementById('search').value.toLowerCase();
+function onSearch() {
+  clearTimeout(searchTimer);
+  searchTimer=setTimeout(()=>{
+    const lp=document.getElementById('lp');
+    if (document.getElementById('search').value.trim() && lp.classList.contains('collapsed')) toggleLP();
+    applyFilters(true);
+  },220);
+}
+function applyFilters(keepView) {
+  const q=document.getElementById('search').value.trim().toLowerCase();
   const genre=document.getElementById('genre-filter').value;
   const yMin=parseInt(document.getElementById('year-min').value);
   const yMax=parseInt(document.getElementById('year-max').value);
 
   filteredIdx=allData.filter(d=>{
-    if(hiddenOrigins.has(d.origin)) return false;
+    if(hiddenOrigins.has(d.origin)||hiddenStories.has(d.story)) return false;
     if(genre&&d.genre!==genre) return false;
     if(d.year&&(d.year<yMin||d.year>yMax)) return false;
     if(q&&!d.title.toLowerCase().includes(q)&&
@@ -614,9 +701,13 @@ function applyFilters() {
          !d.origin.toLowerCase().includes(q)) return false;
     return true;
   }).map(d=>d.i);
+  if(q){                                               // exact titles first, then titles that contain the words
+    const rank=i=>{const t=allData[i].title.toLowerCase();return t===q?0:t.startsWith(q)?1:t.includes(q)?2:3;};
+    filteredIdx.sort((a,b)=>rank(a)-rank(b)||a-b);
+  }
 
   document.getElementById('s-visible').textContent=filteredIdx.length.toLocaleString();
-  renderChart(); updateList();
+  renderChart(keepView!==true); updateList();
 }
 
 function onYearChange() {
@@ -635,92 +726,116 @@ function resetAll() {
   document.getElementById('year-max').value=yearMax;
   document.getElementById('ymin-lbl').textContent=yearMin;
   document.getElementById('ymax-lbl').textContent=yearMax;
-  hiddenOrigins.clear(); allHidden=false;
+  hiddenOrigins.clear(); hiddenStories.clear(); allHidden=false; closeDetail();
   document.getElementById('tog-all-lbl').textContent='hide all';
-  document.querySelectorAll('.chip').forEach(el=>el.classList.remove('off'));
-  applyFilters();
+  buildChips(); applyFilters();
 }
 
 // ── Chart ─────────────────────────────────────────────────────
-function renderChart() {
-  const filtered=filteredIdx.map(i=>allData[i]);
-  const byOrigin={};
-  filtered.forEach(d=>(byOrigin[d.origin]=byOrigin[d.origin]||[]).push(d));
-
-  const traces=Object.entries(byOrigin).map(([origin,movies])=>({
-    type:'scattergl', mode:'markers', name:origin,
-    x:movies.map(m=>m.x), y:movies.map(m=>m.y),
-    customdata:movies.map(m=>[
-      m.i,m.title,m.year||'?',m.origin,m.genre,
-      m.director,m.cast,m.plot.substring(0,200),m.wiki
-    ]),
-    marker:{color:originColors[origin]||'#888',size:5,opacity:0.78,line:{width:0}},
-    hovertemplate:
-      '<b>%{customdata[1]}</b><br>'+
-      '%{customdata[2]} · %{customdata[3]}<br>'+
-      '<i>%{customdata[4]}</i><extra></extra>',
+function view(ds) {                                     // a padded box around these films, same scale both ways
+  let a=Infinity,b=-Infinity,c=Infinity,e=-Infinity;
+  ds.forEach(d=>{a=Math.min(a,d.x);b=Math.max(b,d.x);c=Math.min(c,d.y);e=Math.max(e,d.y);});
+  if(!ds.length) return home;
+  const box=document.getElementById('chart-wrap').getBoundingClientRect(), W=Math.max(box.width,50), H=Math.max(box.height,50);
+  const u=Math.max((b-a+.7)/W,(e-c+.7)/H,.4/W), mx=(a+b)/2, my=(c+e)/2;
+  return {x:[mx-u*W/2,mx+u*W/2],y:[my-u*H/2,my+u*H/2]};
+}
+function current() {
+  const l=document.getElementById('plotly-chart')._fullLayout;
+  return l&&l.xaxis ? {x:l.xaxis.range.slice(),y:l.yaxis.range.slice()} : home;
+}
+function extras() {                                     // story names, and a ring on the chosen film
+  const notes=mode==='story' ? STORIES.map((s,k)=>({x:s[4],y:s[5],text:s[0],showarrow:false,visible:!hiddenStories.has(k),
+    font:{family:'DM Sans',size:PHONE.matches?11:14,color:'#fff'},bgcolor:'rgba(7,9,15,.55)',borderpad:2})) : [];
+  if(picked>=0){const d=allData[picked];notes.push({x:d.x,y:d.y,text:'<b>'+esc(d.title)+'</b>',showarrow:true,arrowhead:6,arrowsize:1.2,arrowwidth:2,arrowcolor:'#fff',ax:0,ay:-44,font:{family:'DM Sans',size:14,color:'#000'},bgcolor:'#e8c96d',borderpad:4});}
+  return notes;
+}
+function renderChart(resetView) {
+  const el=document.getElementById('plotly-chart'), groups={};
+  filteredIdx.forEach(i=>{const d=allData[i],g=groupOf(d);(groups[g]=groups[g]||[]).push(d);});
+  const traces=Object.entries(groups).map(([g,ms])=>({
+    type:'scattergl', mode:'markers', name:g,
+    x:ms.map(m=>m.x), y:ms.map(m=>m.y),
+    customdata:ms.map(m=>m.i),
+    text:ms.map(m=>`<b>${esc(m.title)}</b><br>${m.year||'?'} · ${esc(m.origin.replace('_',' '))}<br><i>${esc(STORIES[m.story][0])}</i>`),
+    hovertemplate:'%{text}<extra></extra>',
+    marker:{color:colourOf(ms[0]),size:PHONE.matches?4:5,opacity:0.78,line:{width:0}},
     showlegend:false,
   }));
-
-  // Compute tight bounds from actual data so chart always fills the space
-  const xs=filtered.map(d=>d.x), ys=filtered.map(d=>d.y);
-  const xMin=Math.min(...xs), xMax=Math.max(...xs);
-  const yMin=Math.min(...ys), yMax=Math.max(...ys);
-  const xPad=(xMax-xMin)*0.05, yPad=(yMax-yMin)*0.05;
-
-  Plotly.react('plotly-chart', traces, {
-    paper_bgcolor:'transparent', plot_bgcolor:'transparent',
-    margin:{t:4,b:4,l:4,r:4},
-    xaxis:{
-      showgrid:true, gridcolor:'#0e1a28', zeroline:false, showticklabels:false,
-      range:[xMin-xPad, xMax+xPad], fixedrange:false
-    },
-    yaxis:{
-      showgrid:true, gridcolor:'#0e1a28', zeroline:false, showticklabels:false,
-      range:[yMin-yPad, yMax+yPad], fixedrange:false
-    },
-    hovermode:'closest',
+  if(filteredIdx.length<allData.length){                // the rest of the map stays visible, faintly
+    const on=new Set(filteredIdx), rest=allData.filter(d=>!on.has(d.i));
+    traces.unshift({type:'scattergl',mode:'markers',name:'other films',x:rest.map(d=>d.x),y:rest.map(d=>d.y),
+      hoverinfo:'skip',marker:{color:'#5b6b80',size:PHONE.matches?3:4,opacity:.5,line:{width:0}},showlegend:false});
+    traces.slice(1).forEach(t=>{if(filteredIdx.length<400)t.marker.size+=3;});
+  }
+  const r=resetView||!home ? view(filteredIdx.map(i=>allData[i])) : current();
+  if(!home) home=r;
+  const ax={showgrid:true,gridcolor:'#0e1a28',zeroline:false,showticklabels:false,fixedrange:false};
+  Plotly.react(el, traces, {
+    paper_bgcolor:'transparent', plot_bgcolor:'transparent', margin:{t:0,b:0,l:0,r:0},
+    xaxis:{...ax,range:r.x}, yaxis:{...ax,range:r.y}, annotations:extras(),
+    hovermode:'closest', dragmode:'pan',
     hoverlabel:{bgcolor:'#0d1219',bordercolor:'#1c2b3a',font:{family:'DM Sans',color:'#c4d4e8',size:13}},
-    dragmode:'pan',
   },{
-    responsive:true, scrollZoom:true, displayModeBar:true,
-    modeBarButtonsToRemove:['lasso2d','select2d','autoScale2d'],
-    modeBarButtonsToAdd:[{
-      name:'Reset zoom', icon:Plotly.Icons.home,
-      click:()=>{
-        const xs=filteredIdx.map(i=>allData[i].x), ys=filteredIdx.map(i=>allData[i].y);
-        const xMin=Math.min(...xs),xMax=Math.max(...xs),yMin=Math.min(...ys),yMax=Math.max(...ys);
-        const xP=(xMax-xMin)*0.05, yP=(yMax-yMin)*0.05;
-        Plotly.relayout('plotly-chart',{'xaxis.range':[xMin-xP,xMax+xP],'yaxis.range':[yMin-yP,yMax+yP]});
-      }
-    }],
+    responsive:true, scrollZoom:true, displayModeBar:!PHONE.matches,
+    modeBarButtonsToRemove:['lasso2d','select2d','autoScale2d','resetScale2d'],
+    modeBarButtonsToAdd:[{name:'Reset zoom', icon:Plotly.Icons.home, click:()=>go(view(filteredIdx.map(i=>allData[i])))}],
     displaylogo:false,
     toImageButtonOptions:{format:'png',filename:'cinema_universe',scale:2}
   });
-
-  document.getElementById('plotly-chart').on('plotly_click', data=>{
-    const cd=data.points[0].customdata;
-    showDetail(...cd);
-  });
+  if(!el.dataset.wired){ el.dataset.wired='1'; el.on('plotly_click', e=>{ if(Date.now()-pinchEnd>500&&e.points[0].customdata!==undefined) showDetail(e.points[0].customdata); }); }
+}
+function go(r){ Plotly.relayout('plotly-chart',{'xaxis.range':r.x,'yaxis.range':r.y,annotations:extras()}); }
+function zoomBy(k,cx,cy){
+  const r=current(), x=cx===undefined?(r.x[0]+r.x[1])/2:cx, y=cy===undefined?(r.y[0]+r.y[1])/2:cy;
+  if((r.x[1]-r.x[0])*k>40||(r.x[1]-r.x[0])*k<.02) return;
+  go({x:r.x.map(v=>x+(v-x)*k),y:r.y.map(v=>y+(v-y)*k)});
+}
+function refit(){                                       // keep the scale even when a panel or the phone turns
+  const r=current(), b=document.getElementById('chart-wrap').getBoundingClientRect(), my=(r.y[0]+r.y[1])/2, h=(r.x[1]-r.x[0])*b.height/Math.max(b.width,1)/2;
+  Plotly.Plots.resize('plotly-chart'); go({x:r.x,y:[my-h,my+h]});
+}
+let turnTimer=0;
+window.addEventListener('resize',()=>{clearTimeout(turnTimer);turnTimer=setTimeout(()=>{if(home)refit();},250);});
+function wireTouch(){                                   // two-finger zoom, which the chart library lacks
+  const w=document.getElementById('plotly-chart'); let last=0, wait=false;
+  const gap=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  w.addEventListener('touchstart',e=>{if(e.touches.length===2){last=gap(e.touches);e.stopPropagation();e.preventDefault();}},{capture:true,passive:false});
+  w.addEventListener('touchmove',e=>{
+    if(e.touches.length!==2||!last) return;
+    e.stopPropagation(); e.preventDefault(); if(wait) return;
+    const g=gap(e.touches), k=last/g, b=w.getBoundingClientRect(), r=current();
+    const fx=((e.touches[0].clientX+e.touches[1].clientX)/2-b.left)/b.width, fy=((e.touches[0].clientY+e.touches[1].clientY)/2-b.top)/b.height;
+    last=g; wait=true; requestAnimationFrame(()=>{wait=false;zoomBy(k,r.x[0]+(r.x[1]-r.x[0])*fx,r.y[1]-(r.y[1]-r.y[0])*fy);});
+  },{capture:true,passive:false});
+  // Let the library see the fingers lift, or it stays in drag mode and swallows the next tap.
+  // It may then restore the view from before the pinch, so put the pinched view back.
+  const end=()=>{
+    if(!last) return;
+    last=0; pinchEnd=Date.now(); const keep=current();
+    setTimeout(()=>{document.querySelectorAll('.dragcover').forEach(c=>c.remove());go(keep);},60);
+  };
+  w.ownerDocument.addEventListener('touchend',end,{capture:true}); w.ownerDocument.addEventListener('touchcancel',end,{capture:true});
 }
 
 // ── Detail ────────────────────────────────────────────────────
-function showDetail(idx,title,year,origin,genre,director,cast,plot,wiki) {
-  document.getElementById('d-title').textContent=title;
-  const col=originColors[origin]||'#888';
-  document.getElementById('d-tags').innerHTML=
-    `<span class="d-tag" style="color:var(--teal);border-color:var(--teal)">${year}</span>
-     <span class="d-tag" style="color:${col};border-color:${col}">${origin}</span>
-     <span class="d-tag" style="color:#c97de8;border-color:#c97de8">${genre}</span>`;
-  document.getElementById('d-dir').textContent=director||'—';
-  document.getElementById('d-cast').textContent=cast||'—';
-  document.getElementById('d-plot').textContent=plot||'—';
-  const w=document.getElementById('d-wiki');
-  w.style.display=wiki?'inline-flex':'none';
-  if(wiki) w.href=wiki;
-  document.getElementById('detail').classList.add('show');
+function showDetail(i, fly) {
+  const d=allData[i], tag=(t,c)=>`<span class="d-tag" style="color:${c};border-color:${c}">${esc(t)}</span>`, $=id=>document.getElementById(id);
+  picked=i;
+  $('d-title').textContent=d.title;
+  $('d-tags').innerHTML=tag(d.year||'?','var(--teal)')+tag(d.origin.replace('_',' '),originColors[d.origin]||'#888')+tag(STORIES[d.story][0],STORIES[d.story][1])+(/^unknown$/i.test(d.genre)?'':tag(d.genre,'#c97de8'));
+  $('d-dir').textContent=d.director||'—'; $('d-cast').textContent=d.cast||'—'; $('d-plot').textContent=d.plot||'—';
+  const near=allData.map(m=>[(m.x-d.x)**2+(m.y-d.y)**2,m.i]).filter(m=>m[1]!==i).sort((a,b)=>a[0]-b[0]).slice(0,8);
+  $('d-near').innerHTML=near.map(([,j])=>`<button onclick="showDetail(${j},true)">${esc(allData[j].title)} <small>${allData[j].year||'?'} · ${esc(allData[j].origin.replace('_',' '))}</small></button>`).join('');
+  const w=$('d-wiki'); w.style.display=/^https?:/.test(d.wiki)?'inline-flex':'none'; w.href=d.wiki;
+  if(Plotly.Fx) Plotly.Fx.unhover('plotly-chart');
+  $('detail').classList.add('show'); $('detail').scrollTop=0;
+  if(fly){
+    const b=$('chart-wrap').getBoundingClientRect(), hw=PHONE.matches?.35:.6, hh=hw*b.height/b.width, dy=PHONE.matches?hh*.5:0;
+    go({x:[d.x-hw,d.x+hw],y:[d.y-hh-dy,d.y+hh-dy]});       // on a phone, sit above the card
+  } else go(current());
 }
-function closeDetail(){ document.getElementById('detail').classList.remove('show'); }
+function closeDetail(){ document.getElementById('detail').classList.remove('show'); if(picked>=0){picked=-1;go(current());} }
 
 // ── List ──────────────────────────────────────────────────────
 function updateList() {
@@ -728,10 +843,10 @@ function updateList() {
   document.getElementById('lp-cnt').textContent=filteredIdx.length.toLocaleString()+' results';
   const show=filteredIdx.slice(0,250);
   scroll.innerHTML=show.map(i=>{
-    const d=allData[i]; const col=originColors[d.origin]||'#888';
+    const d=allData[i]; const col=colourOf(d);
     return `<div class="mcard" onclick="cardClick(${i})">
-      <div class="mc-title">${esc(d.title)}<span class="mc-badge" style="background:${col}28;color:${col}">${esc(d.origin)}</span></div>
-      <div class="mc-meta">${d.year||'?'} · ${esc(d.genre)}</div>
+      <div class="mc-title">${esc(d.title)}<span class="mc-badge" style="background:${col}28;color:${col}">${esc(groupOf(d))}</span></div>
+      <div class="mc-meta">${d.year||'?'} · ${esc(d.origin.replace('_',' '))}</div>
       <div class="mc-plot">${esc(d.plot)}</div>
     </div>`;
   }).join('');
@@ -739,8 +854,8 @@ function updateList() {
     scroll.innerHTML+=`<div class="lp-more">Showing 250 of ${filteredIdx.length.toLocaleString()} — refine filters</div>`;
 }
 function cardClick(i){
-  const d=allData[i];
-  showDetail(d.i,d.title,d.year||'?',d.origin,d.genre,d.director,d.cast,d.plot,d.wiki);
+  if(PHONE.matches&&!document.getElementById('lp').classList.contains('collapsed')) toggleLP();
+  showDetail(i,true);
 }
 function esc(s){
   return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -752,14 +867,16 @@ function toggleFP(){
   const b=document.getElementById('btn-fp');
   p.classList.toggle('collapsed');
   b.classList.toggle('on',!p.classList.contains('collapsed'));
-  setTimeout(()=>Plotly.relayout('plotly-chart',{}),280);
+  if(PHONE.matches){ if(!p.classList.contains('collapsed')){const o='lp';if(!document.getElementById(o).classList.contains('collapsed'))document.getElementById('btn-'+o).click();} }
+  else setTimeout(refit,290);
 }
 function toggleLP(){
   const p=document.getElementById('lp');
   const b=document.getElementById('btn-lp');
   p.classList.toggle('collapsed');
   b.classList.toggle('on',!p.classList.contains('collapsed'));
-  setTimeout(()=>Plotly.relayout('plotly-chart',{}),280);
+  if(PHONE.matches){ if(!p.classList.contains('collapsed')){const o='fp';if(!document.getElementById(o).classList.contains('collapsed'))document.getElementById('btn-'+o).click();} }
+  else setTimeout(refit,290);
 }
 // Auto-load CSV from same folder when served via GitHub Pages
 window.addEventListener('load', () => {
